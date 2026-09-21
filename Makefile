@@ -1,7 +1,7 @@
 CXX := g++
 CXXFLAGS := -std=c++17 -Wall -Wextra -O2
 
-SRCS := main.cpp Bin.cpp Warehouse.cpp
+SRCS := main.cpp Bin.cpp Warehouse.cpp Shipment.cpp
 OBJS := $(SRCS:.cpp=.o)
 TARGET := AnbarDar
 
