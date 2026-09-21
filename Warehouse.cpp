@@ -105,7 +105,8 @@ bool Warehouse::canPlaceBulkInBin(const Bin& bin, const Shipment& shipment) cons
     }
 
     if (bin.getType() == BinType::DEDICATED) {
-        if (!bin.isEmpty() && bin.getCurrentFruitType() != shipment.getProductName()) {
+        std::string existingFruit = getBinFruitType(bin.getId());
+        if (!existingFruit.empty() && existingFruit != shipment.getProductName()) {
             return false;
         }
         return true;
@@ -212,14 +213,13 @@ std::string Warehouse::handleReceiveShipment(const std::vector<std::string>& arg
         if (bin.getFreeCapacity() < quantity) {
             return "Error: Bin capacity exceeded";
         }
-
-        if (bin.getType() == BinType::DEDICATED && !bin.isEmpty() && bin.getCurrentFruitType() != productName) {
+        if (bin.getType() == BinType::DEDICATED && !bin.isEmpty() && getBinFruitType(targetBinId) != productName) {
             return "Error: Incompatible product type for dedicated bin";
         }
 
         shipmentIds_.insert(shipmentId);
         bin.addUsedCapacity(quantity);
-        bin.setCurrentFruitType(productName);
+        //bin.setCurrentFruitType(productName);
         binContents_[targetBinId].push_back(shipment);
 
         return "Success: Shipment " + shipmentId + " stored in bin " + targetBinId;
@@ -230,7 +230,7 @@ std::string Warehouse::handleReceiveShipment(const std::vector<std::string>& arg
         if (!chosenBinId.empty()) {
             Bin& bin = bins_[chosenBinId];
             bin.addUsedCapacity(quantity);
-            bin.setCurrentFruitType(productName);
+            //bin.setCurrentFruitType(productName);
             binContents_[chosenBinId].push_back(shipment);
 
             return "Success: Shipment " + shipmentId + " stored in bin " + chosenBinId;
@@ -251,7 +251,7 @@ void Warehouse::processWaitingQueue() {
         if (!chosenBinId.empty()) {
             Bin& bin = bins_[chosenBinId];
             bin.addUsedCapacity(frontShipment.getQuantity());
-            bin.setCurrentFruitType(frontShipment.getProductName());
+            //bin.setCurrentFruitType(frontShipment.getProductName());
             binContents_[chosenBinId].push_back(frontShipment);
         } else {
             waitingQueue_.push_back(frontShipment);
@@ -296,6 +296,14 @@ std::string Warehouse::handleTick(const std::vector<std::string>& args) {
     processWaitingQueue();
 
     return "Success: Time advanced by " + std::to_string(timeUnits) + " units";
+}
+
+std::string Warehouse::getBinFruitType(const std::string& binId) const {
+    auto it = binContents_.find(binId);
+    if (it != binContents_.end() && !it->second.empty()) {
+        return it->second.front().getProductName();
+    }
+    return "";
 }
 
 std::string Warehouse::handleCommand(const std::vector<std::string>& tokens) {
