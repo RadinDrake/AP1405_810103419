@@ -5,7 +5,7 @@
 
 enum class BinType {
     STANDARD,    
-    STORAGE_COLD, 
+    COLD_STORAGE, 
     DEDICATED    
 };
 

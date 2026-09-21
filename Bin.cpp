@@ -6,7 +6,7 @@ Bin::Bin(const std::string& id, int capacity, BinType type)
 double Bin::getRetentionFactor() const {
     switch (type_) {
         case BinType::STANDARD:     return 1.0;
-        case BinType::STORAGE_COLD: return 0.5;
+        case BinType::COLD_STORAGE: return 0.5;
         case BinType::DEDICATED:    return 0.8;
     }
     return 1.0; 
@@ -17,8 +17,8 @@ bool Bin::parseType(const std::string& text, BinType& outType) {
         outType = BinType::STANDARD;
         return true;
     }
-    if (text == "storage_cold") {
-        outType = BinType::STORAGE_COLD;
+    if (text == "cold_storage") {
+        outType = BinType::COLD_STORAGE;
         return true;
     }
     if (text == "dedicated") {
@@ -31,7 +31,7 @@ bool Bin::parseType(const std::string& text, BinType& outType) {
 std::string Bin::typeToString(BinType type) {
     switch (type) {
         case BinType::STANDARD:     return "standard";
-        case BinType::STORAGE_COLD: return "storage_cold";
+        case BinType::COLD_STORAGE: return "cold_storage";
         case BinType::DEDICATED:    return "dedicated";
     }
     return "";
