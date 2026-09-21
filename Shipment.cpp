@@ -5,6 +5,46 @@ Shipment::Shipment(const std::string& id, DeliveryType deliveryType, const std::
     : id_(id), deliveryType_(deliveryType), productName_(productName),
       category_(category), quantity_(quantity), freshness_(freshness), decayRate_(decayRate) {}
 
+void Shipment::decayInBin(double retentionFactor, int timeUnits) {
+    for (int t = 0; t < timeUnits; ++t) {
+        if (freshness_ <= 0.0) {
+            freshness_ = 0.0;
+            break;
+        }
+
+        double effectiveRate = decayRate_;
+        if (category_ == ProductCategory::REGULAR) {
+            effectiveRate = decayRate_ * retentionFactor;
+        } else if (category_ == ProductCategory::ORGANIC) {
+            if (freshness_ > 50.0) {
+                effectiveRate = decayRate_ * retentionFactor;
+            } else {
+                effectiveRate = 2.0 * decayRate_ * retentionFactor;
+            }
+        } else if (category_ == ProductCategory::GREENHOUSE) {
+            effectiveRate = decayRate_;
+        }
+
+        freshness_ -= effectiveRate;
+        if (freshness_ < 0.0) {
+            freshness_ = 0.0;
+        }
+    }
+}
+
+void Shipment::decayInQueue(int timeUnits) {
+    for (int t = 0; t < timeUnits; ++t) {
+        if (freshness_ <= 0.0) {
+            freshness_ = 0.0;
+            break;
+        }
+        freshness_ -= (2.0 * decayRate_);
+        if (freshness_ < 0.0) {
+            freshness_ = 0.0;
+        }
+    }
+}
+
 bool Shipment::parseDeliveryType(const std::string& text, DeliveryType& outType) {
     if (text == "DIRECT") {
         outType = DeliveryType::DIRECT;

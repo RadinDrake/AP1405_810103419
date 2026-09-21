@@ -36,4 +36,4 @@ private:
     std::string currentFruitType_; 
 };
 
-#endif // BIN_H
+#endif 

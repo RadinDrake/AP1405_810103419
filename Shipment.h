@@ -30,6 +30,12 @@ public:
 
     void setFreshness(double f) { freshness_ = f; }
 
+    void decayInBin(double retentionFactor, int timeUnits);
+
+    void decayInQueue(int timeUnits);
+
+    bool isSpoiled() const { return freshness_ <= 0.0; }
+
     static bool parseDeliveryType(const std::string& text, DeliveryType& outType);
     static bool parseCategory(const std::string& text, ProductCategory& outCategory);
 

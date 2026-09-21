@@ -26,6 +26,21 @@ bool Warehouse::isValidBinId(const std::string& binId) {
     return true;
 }
 
+bool Warehouse::parseNonNegativeInt(const std::string& text, int& outVal) {
+    if (text.empty()) return false;
+    for (char c : text) {
+        if (!std::isdigit(static_cast<unsigned char>(c))) return false;
+    }
+    try {
+        long long value = std::stoll(text);
+        if (value < 0 || value > INT_MAX) return false;
+        outVal = static_cast<int>(value);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 bool Warehouse::isValidShipmentId(const std::string& shipmentId) {
     if (shipmentId.size() < 2 || shipmentId[0] != 'S') return false;
     for (size_t i = 1; i < shipmentId.size(); ++i) {
@@ -78,7 +93,6 @@ bool Warehouse::canPlaceBulkInBin(const Bin& bin, const Shipment& shipment) cons
         return false;
     }
 
-    // Check mixed content constraints for regular/greenhouse in non-empty bins
     auto it = binContents_.find(bin.getId());
     if (it != binContents_.end() && !it->second.empty()) {
         for (const auto& item : it->second) {
@@ -90,7 +104,6 @@ bool Warehouse::canPlaceBulkInBin(const Bin& bin, const Shipment& shipment) cons
         }
     }
 
-    // Dedicated bin check
     if (bin.getType() == BinType::DEDICATED) {
         if (!bin.isEmpty() && bin.getCurrentFruitType() != shipment.getProductName()) {
             return false;
@@ -98,7 +111,6 @@ bool Warehouse::canPlaceBulkInBin(const Bin& bin, const Shipment& shipment) cons
         return true;
     }
 
-    // Non-dedicated bin checks
     if (shipment.getCategory() == ProductCategory::ORGANIC) {
         if (bin.getType() == BinType::STANDARD) {
             return false;
@@ -229,6 +241,63 @@ std::string Warehouse::handleReceiveShipment(const std::vector<std::string>& arg
     }
 }
 
+void Warehouse::processWaitingQueue() {
+    size_t qSize = waitingQueue_.size();
+    for (size_t i = 0; i < qSize; ++i) {
+        Shipment frontShipment = waitingQueue_.front();
+        waitingQueue_.pop_front();
+
+        std::string chosenBinId = findBestBinForBulk(frontShipment);
+        if (!chosenBinId.empty()) {
+            Bin& bin = bins_[chosenBinId];
+            bin.addUsedCapacity(frontShipment.getQuantity());
+            bin.setCurrentFruitType(frontShipment.getProductName());
+            binContents_[chosenBinId].push_back(frontShipment);
+        } else {
+            waitingQueue_.push_back(frontShipment);
+        }
+    }
+}
+
+std::string Warehouse::handleTick(const std::vector<std::string>& args) {
+    if (args.size() != 1) {
+        return "Error: Invalid time units";
+    }
+
+    int timeUnits = 0;
+    if (!parseNonNegativeInt(args[0], timeUnits)) {
+        return "Error: Invalid time units";
+    }
+
+    // 1. Update freshness for shipments in bins
+    for (auto& pair : binContents_) {
+        const std::string& binId = pair.first;
+        Bin& bin = bins_[binId];
+        double retentionFactor = bin.getRetentionFactor();
+        for (auto& shipment : pair.second) {
+            shipment.decayInBin(retentionFactor, timeUnits);
+        }
+    }
+
+    // 2. Update freshness for shipments in waiting queue & filter out spoiled ones
+    std::deque<Shipment> survivingQueue;
+    for (auto& shipment : waitingQueue_) {
+        shipment.decayInQueue(timeUnits);
+        if (!shipment.isSpoiled()) {
+            survivingQueue.push_back(shipment);
+        } else {
+            // Remove from globally tracked IDs if spoiled in queue
+            shipmentIds_.erase(shipment.getId());
+        }
+    }
+    waitingQueue_ = survivingQueue;
+
+    // 3. Process remaining queue items for entry into bins
+    processWaitingQueue();
+
+    return "Success: Time advanced by " + std::to_string(timeUnits) + " units";
+}
+
 std::string Warehouse::handleCommand(const std::vector<std::string>& tokens) {
     if (tokens.empty()) return "";
     const std::string& command = tokens[0];
@@ -239,6 +308,9 @@ std::string Warehouse::handleCommand(const std::vector<std::string>& tokens) {
     }
     if (command == "receive_shipment") {
         return handleReceiveShipment(args);
+    }
+    if (command == "tick") {
+        return handleTick(args);
     }
 
     return "Error: Unknown command";
