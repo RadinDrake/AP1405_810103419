@@ -298,6 +298,72 @@ std::string Warehouse::handleTick(const std::vector<std::string>& args) {
     return "Success: Time advanced by " + std::to_string(timeUnits) + " units";
 }
 
+std::string Warehouse::handleCheckSpoilage(const std::vector<std::string>& /*args*/) {
+    // check_spoilage takes no arguments and has no structural-error case,
+    // so we ignore any extra tokens and always proceed.
+ 
+    struct RemovedItem {
+        std::string shipmentId;
+        std::string productName;
+        int quantity;
+    };
+ 
+    // binId -> list of shipments removed from it, built in ascending bin-id order.
+    std::vector<std::pair<std::string, std::vector<RemovedItem>>> report;
+ 
+    // Visit bins sorted ascending by their numeric id (same convention used
+    // in findBestBinForBulk).
+    std::vector<std::string> binIds;
+    binIds.reserve(bins_.size());
+    for (const auto& kv : bins_) binIds.push_back(kv.first);
+    std::sort(binIds.begin(), binIds.end(), [](const std::string& a, const std::string& b) {
+        return std::stoi(a.substr(1)) < std::stoi(b.substr(1));
+    });
+ 
+    for (const auto& binId : binIds) {
+        auto contentsIt = binContents_.find(binId);
+        if (contentsIt == binContents_.end() || contentsIt->second.empty()) continue;
+ 
+        std::vector<Shipment>& contents = contentsIt->second;
+        std::vector<RemovedItem> removedHere;
+        std::vector<Shipment> remaining;
+        remaining.reserve(contents.size());
+ 
+        for (const auto& shipment : contents) {
+            if (shipment.isSpoiled()) {
+                // Free the capacity it was occupying and let its ID be reused.
+                bins_.at(binId).removeUsedCapacity(shipment.getQuantity());
+                shipmentIds_.erase(shipment.getId());
+                removedHere.push_back({shipment.getId(), shipment.getProductName(), shipment.getQuantity()});
+            } else {
+                remaining.push_back(shipment);
+            }
+        }
+ 
+        if (!removedHere.empty()) {
+            contents = remaining; // drop the spoiled shipments from this bin
+            report.emplace_back(binId, std::move(removedHere));
+            // Note: if `remaining` is now empty and this bin is dedicated,
+            // getBinFruitType() will naturally return "" (front() of an
+            // empty vector is never read since we guard on !empty()),
+            // so the bin is free to accept any new fruit type next time.
+        }
+    }
+ 
+    if (report.empty()) {
+        return "No spoiled product found.";
+    }
+ 
+    std::string output = "Spoiled shipments removed:";
+    for (const auto& binEntry : report) {
+        for (const auto& item : binEntry.second) {
+            output += "\n- Bin " + binEntry.first + ": Shipment " + item.shipmentId +
+                      " (" + item.productName + ", " + std::to_string(item.quantity) + " units)";
+        }
+    }
+    return output;
+}
+
 std::string Warehouse::getBinFruitType(const std::string& binId) const {
     auto it = binContents_.find(binId);
     if (it != binContents_.end() && !it->second.empty()) {
@@ -319,6 +385,9 @@ std::string Warehouse::handleCommand(const std::vector<std::string>& tokens) {
     }
     if (command == "tick") {
         return handleTick(args);
+    }
+    if (command == "check_spoilage") {
+        return handleCheckSpoilage(args);
     }
 
     return "Error: Unknown command";

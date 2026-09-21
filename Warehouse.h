@@ -18,6 +18,8 @@ private:
     std::string handleReceiveShipment(const std::vector<std::string>& args);
     std::string handleTick(const std::vector<std::string>& args);
 
+    std::string handleCheckSpoilage(const std::vector<std::string>& args);
+
     static bool parseCapacity(const std::string& text, int& outCapacity);
     static bool parseNonNegativeInt(const std::string& text, int& outVal);
     static bool isValidBinId(const std::string& binId);
