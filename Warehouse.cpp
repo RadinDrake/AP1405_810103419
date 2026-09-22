@@ -269,7 +269,6 @@ std::string Warehouse::handleTick(const std::vector<std::string>& args) {
         return "Error: Invalid time units";
     }
 
-    // 1. Update freshness for shipments in bins
     for (auto& pair : binContents_) {
         const std::string& binId = pair.first;
         Bin& bin = bins_[binId];
@@ -279,20 +278,17 @@ std::string Warehouse::handleTick(const std::vector<std::string>& args) {
         }
     }
 
-    // 2. Update freshness for shipments in waiting queue & filter out spoiled ones
     std::deque<Shipment> survivingQueue;
     for (auto& shipment : waitingQueue_) {
         shipment.decayInQueue(timeUnits);
         if (!shipment.isSpoiled()) {
             survivingQueue.push_back(shipment);
         } else {
-            // Remove from globally tracked IDs if spoiled in queue
             shipmentIds_.erase(shipment.getId());
         }
     }
     waitingQueue_ = survivingQueue;
 
-    // 3. Process remaining queue items for entry into bins
     processWaitingQueue();
 
     return "Success: Time advanced by " + std::to_string(timeUnits) + " units";
