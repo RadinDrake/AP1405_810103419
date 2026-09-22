@@ -1,8 +1,9 @@
 CXX := g++
 CXXFLAGS := -std=c++17 -Wall -Wextra -O2
 
-SRCS := main.cpp Bin.cpp Warehouse.cpp Shipment.cpp
+SRCS := main.cpp Bin.cpp Shipment.cpp Warehouse.cpp
 OBJS := $(SRCS:.cpp=.o)
+DEPS := $(SRCS:.cpp=.d)
 TARGET := AnbarDar
 
 .PHONY: all clean
@@ -13,7 +14,9 @@ $(TARGET): $(OBJS)
 	$(CXX) $(CXXFLAGS) -o $@ $(OBJS)
 
 %.o: %.cpp
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+	$(CXX) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+-include $(DEPS)
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -f $(OBJS) $(DEPS) $(TARGET)

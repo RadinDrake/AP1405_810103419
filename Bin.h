@@ -20,8 +20,6 @@ public:
     int getUsedCapacity() const { return usedCapacity_; }
     int getFreeCapacity() const { return capacity_ - usedCapacity_; }
     double getRetentionFactor() const;
-    //const std::string& getCurrentFruitType() const { return currentFruitType_; }
-    //void setCurrentFruitType(const std::string& fruitName) { currentFruitType_ = fruitName; }
     bool isEmpty() const { return usedCapacity_ == 0; }
     void addUsedCapacity(int amount) { usedCapacity_ += amount; }
     void removeUsedCapacity(int amount) { usedCapacity_ -= amount; }

@@ -17,7 +17,6 @@ private:
     std::string handleCreateBin(const std::vector<std::string>& args);
     std::string handleReceiveShipment(const std::vector<std::string>& args);
     std::string handleTick(const std::vector<std::string>& args);
-
     std::string handleCheckSpoilage(const std::vector<std::string>& args);
 
     static bool parseCapacity(const std::string& text, int& outCapacity);
